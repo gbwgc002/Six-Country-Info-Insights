@@ -1,6 +1,6 @@
 # Seven-Country Info Insights (七国用研洞察)
 
-Automated daily intelligence digest covering **EE1, India, Indonesia, Nigeria, Kenya, Pakistan, and Bangladesh** — designed to fuel user-research and product-insight workflows.
+Automated weekly intelligence digest (collected daily, published every Monday) covering **EE1, India, Indonesia, Nigeria, Kenya, Pakistan, and Bangladesh** — designed to fuel user-research and product-insight workflows.
 
 Collects 70+ enabled RSS sources across six dimensions, uses **Google Gemini AI** to summarise, translate, filter irrelevant/unsafe content, and delivers a structured digest via **Feishu bot** and/or **email**.
 
@@ -38,7 +38,8 @@ brew install pango libffi cairo
 **Ubuntu / Debian:**
 ```bash
 sudo apt-get install -y libcairo2 libpango-1.0-0 libpangocairo-1.0-0 \
-    libgdk-pixbuf2.0-0 libffi-dev shared-mime-info \
+    libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 \
+    libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info \
     fonts-noto-cjk fonts-wqy-zenhei fonts-wqy-microhei
 ```
 
@@ -80,15 +81,24 @@ Optional:
 ### 5. Run
 
 ```bash
-python main.py
+# Daily candidate collection (no PDF, no push)
+python main.py --mode collect
+
+# Weekly publish (rolling 7 days by default; add --previous-week for previous Monday-Sunday)
+python main.py --mode publish --previous-week
 ```
 
 ## GitHub Actions
 
-The workflow (`.github/workflows/daily-digest.yml`) runs automatically every day at **06:25 Beijing time**.
+The seven-country pipeline for 软件用研 collects candidates every day and publishes once a week on Monday:
 
-The five country-specific reports are independent from the daily seven-country
-digest. Their workflows run as follows:
+| Workflow | UTC+8 schedule | Behaviour |
+|---|---:|---|
+| `seven-country-daily-collect.yml` | Daily 07:15 | Collect daily seven-country RSS candidates into `data/seven_country_insights/candidates.json`; no PDF and no group message |
+| `daily-digest.yml` | Monday 06:25 | Merge the previous Monday-Sunday candidate pool with a final collection, generate the weekly seven-country PDF, archive it, and push to 软件用研 |
+
+The five country-specific reports are independent from the seven-country
+weekly digest. Their workflows run as follows:
 
 | Workflow | UTC+8 schedule | Behaviour |
 |---|---:|---|
@@ -150,8 +160,8 @@ publishers/
 templates/
   email.html                 # Shared Jinja2 email/PDF visual template
 email_sender.py              # SMTP email sender + PDF generation
-main.py                      # Seven-country daily entry point
-country_candidate_store.py   # Persistent daily pool for five-country weekly reports
+main.py                      # Seven-country daily-collect / weekly-publish entry point
+country_candidate_store.py   # Persistent daily candidate pools for weekly reports
 country_report.py            # Shared-pool bilingual country weekly report runner
 ai_insights.py               # AI Insights collect/publish entry point
 .github/workflows/           # CI/CD

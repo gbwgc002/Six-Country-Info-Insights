@@ -384,7 +384,12 @@ class FeishuArchiveManager:
         normalized = re.sub(r"[\s_\-–—]+", "", name).lower()
         if "ai洞察" in normalized or "aiinsights" in normalized:
             return AI_INSIGHTS
-        if "六国" in normalized or "sixcountry" in normalized:
+        if (
+            "六国" in normalized
+            or "sixcountry" in normalized
+            or "七国" in normalized
+            or "sevencountry" in normalized
+        ):
             return SIX_COUNTRY
         return None
 

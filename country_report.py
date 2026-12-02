@@ -13,10 +13,8 @@ import asyncio
 import copy
 import os
 import sys
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from collectors.base import NewsItem
 from country_candidate_store import (
@@ -44,7 +42,10 @@ from monitoring import (
 from reporting import (
     CATEGORY_BILINGUAL_NAMES,
     COUNTRY_REPORT_METADATA,
+    REPORT_TIMEZONE,
+    ReportPeriod,
     build_source_appendix,
+    get_report_period as _shared_get_report_period,
 )
 
 
@@ -55,25 +56,6 @@ COUNTRY_REPORTS = (
     "pakistan",
     "bangladesh",
 )
-REPORT_TIMEZONE = ZoneInfo("Asia/Shanghai")
-
-
-@dataclass(frozen=True)
-class ReportPeriod:
-    start: date
-    end: date
-
-    @property
-    def zh_label(self) -> str:
-        return f"{self.start:%Y年%m月%d日} 至 {self.end:%Y年%m月%d日}"
-
-    @property
-    def en_label(self) -> str:
-        return f"{self.start:%b %d, %Y} – {self.end:%b %d, %Y}"
-
-    @property
-    def filename_label(self) -> str:
-        return f"{self.start:%Y-%m-%d}_{self.end:%Y-%m-%d}"
 
 
 def get_report_period(
@@ -81,17 +63,7 @@ def get_report_period(
     *,
     previous_week: bool = False,
 ) -> ReportPeriod:
-    current = now or report_now()
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=REPORT_TIMEZONE)
-    today = current.astimezone(REPORT_TIMEZONE).date()
-    if previous_week:
-        end = today - timedelta(days=today.weekday() + 1)
-        start = end - timedelta(days=6)
-    else:
-        end = today
-        start = end - timedelta(days=6)
-    return ReportPeriod(start=start, end=end)
+    return _shared_get_report_period(now or report_now(), previous_week=previous_week)
 
 
 def _service_account_path() -> str | None:

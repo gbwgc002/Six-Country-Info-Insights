@@ -222,9 +222,9 @@ class AggregatorTests(unittest.TestCase):
         receipt = {
             "run": {"id": "123", "attempt": 1, "event": "schedule"},
             "feishu_send": {
-                "request_started_at": "2026-08-30T01:04:50Z",
-                "api_ack_at": "2026-08-30T01:04:54Z",
-                "feishu_create_time": "1788051894000",
+                "request_started_at": "2026-08-31T01:04:50Z",
+                "api_ack_at": "2026-08-31T01:04:54Z",
+                "feishu_create_time": "1788138294000",
                 "http_status": 200,
                 "provider_code": 0,
                 "message_ref": "sha256:1234567890abcdef",
@@ -238,9 +238,9 @@ class AggregatorTests(unittest.TestCase):
                 "run_attempt": 1,
                 "event": "schedule",
                 "conclusion": "success",
-                "created_at": "2026-08-29T22:40:00Z",
-                "run_started_at": "2026-08-29T22:41:00Z",
-                "updated_at": "2026-08-30T01:05:00Z",
+                "created_at": "2026-08-30T22:40:00Z",
+                "run_started_at": "2026-08-30T22:41:00Z",
+                "updated_at": "2026-08-31T01:05:00Z",
                 "html_url": "https://github.com/example/actions/runs/123",
             }
         }
@@ -258,10 +258,11 @@ class AggregatorTests(unittest.TestCase):
         self.assertEqual(payload["schedule"], "06:25")
         self.assertEqual(len(payload["records"]), 1)
         record = payload["records"][0]
-        self.assertEqual(record["planned_at"], "2026-08-29T22:25:00.000Z")
+        self.assertEqual(record["planned_at"], "2026-08-30T22:25:00.000Z")
         self.assertEqual(record["status"], "delayed")
         self.assertEqual(record["delay_minutes"], 159.9)
-        self.assertEqual(record["report_date"], "2026-08-30")
+        self.assertEqual(record["report_date"], "2026-08-31")
+        self.assertEqual(record["target_label"], "软件用研 · 七国周报")
         self.assertNotIn("oc_", json.dumps(payload))
         self.assertNotIn("message_ref", json.dumps(payload))
         self.assertNotIn("provider_code", json.dumps(payload))

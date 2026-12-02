@@ -1,4 +1,4 @@
-"""Persistent candidate pool for the five country-specific weekly reports."""
+"""Persistent candidate pools for country-specific and seven-country weekly reports."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ from collectors.base import NewsItem
 STORE_VERSION = 1
 DEFAULT_STORE_PATH = (
     Path(__file__).parent / "data" / "country_insights" / "candidates.json"
+)
+SEVEN_COUNTRY_STORE_PATH = (
+    Path(__file__).parent / "data" / "seven_country_insights" / "candidates.json"
 )
 
 

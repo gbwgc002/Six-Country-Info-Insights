@@ -14,7 +14,7 @@ DEFAULT_RECEIPT_PATH = Path("output/monitor/receipt.json")
 # Public target labels live only here. Receipts never include chat IDs, raw
 # message IDs, provider messages, or report content.
 TARGETS: dict[str, dict[str, Any]] = {
-    "seven-country-daily": {"label": "软件用研 · 七国日报", "role": "primary"},
+    "seven-country-daily": {"label": "软件用研 · 七国周报", "role": "primary"},
     "ai-insights-weekly": {"label": "软件用研 · AI洞察周报", "role": "primary"},
     "ux-combined-weekly": {"label": "SW用户体验部 · AI设计与洞察周报", "role": "primary"},
     "country-weekly-india": {"label": "印度站点 · 用研周报", "role": "primary"},

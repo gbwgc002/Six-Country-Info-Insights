@@ -162,7 +162,13 @@ class CountryPreviewWorkflowTests(unittest.TestCase):
         }
         for secret_name in expected_group_secrets.values():
             self.assertEqual(weekly.count(f"secrets.{secret_name}"), 2)
-        self.assertIn("cron: '25 22 * * *'", aggregate)
+        self.assertIn("cron: '25 22 * * 0'", aggregate)
+        seven_daily = (
+            ROOT / ".github" / "workflows" / "seven-country-daily-collect.yml"
+        ).read_text()
+        self.assertIn("cron: '15 23 * * *'", seven_daily)
+        self.assertIn("python main.py --mode collect", seven_daily)
+        self.assertNotIn("FEISHU_APP_ID", seven_daily)
 
 
 if __name__ == "__main__":
