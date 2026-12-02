@@ -257,6 +257,47 @@ class SevenCountryWeeklyPipelineTests(unittest.IsolatedAsyncioTestCase):
         payload = json.loads(card_json)
         self.assertIn("**⚡ 本周要点**", payload["elements"][0]["text"]["content"])
 
+    def test_seven_country_and_five_country_share_default_store_cleanly(self):
+        import country_report
+        from country_candidate_store import DEFAULT_STORE_PATH
+
+        self.assertEqual(
+            seven_country_main.parse_args([]).store_path,
+            DEFAULT_STORE_PATH,
+        )
+        self.assertEqual(
+            country_report.DEFAULT_STORE_PATH,
+            DEFAULT_STORE_PATH,
+        )
+        shared_items = [
+            NewsItem(
+                title="EE1 market policy",
+                url="https://example.com/ee1-policy",
+                source="Moscow Times",
+                category="macro_infra",
+                country="russia",
+            ),
+            NewsItem(
+                title="Kenya mobile money",
+                url="https://example.com/kenya-money",
+                source="The Standard",
+                category="digital_ecosystem",
+                country="kenya",
+            ),
+            NewsItem(
+                title="India digital retail",
+                url="https://example.com/india-retail",
+                source="Inc42",
+                category="commerce_economy",
+                country="india",
+            ),
+        ]
+        five_country_only = country_report._relevant_country_candidates(
+            shared_items,
+            list(country_report.COUNTRY_REPORTS),
+        )
+        self.assertEqual([item.country for item in five_country_only], ["india"])
+
 
 if __name__ == "__main__":
     unittest.main()

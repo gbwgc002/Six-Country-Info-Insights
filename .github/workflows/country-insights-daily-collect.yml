@@ -1,7 +1,7 @@
 name: Country Insights Daily Collection
 
 on:
-  # 每天北京时间07:30收集候选资讯；不生成PDF、不发送群消息
+  # 每天北京时间07:30统一收集七国及跨国候选资讯（供软件用研七国周报与五国单国周报共用）；不生成PDF、不发送群消息
   schedule:
     - cron: '30 23 * * *'
   workflow_dispatch:
@@ -34,8 +34,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Collect one shared five-country candidate pool
-        run: python country_report.py --mode collect --countries all
+      - name: Collect one shared seven-country candidate pool
+        run: python main.py --mode collect
 
       - name: Persist the refreshed candidate pool
         run: |

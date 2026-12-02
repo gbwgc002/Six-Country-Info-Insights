@@ -148,7 +148,7 @@ class CountryPreviewWorkflowTests(unittest.TestCase):
         ).read_text()
         aggregate = (ROOT / ".github" / "workflows" / "daily-digest.yml").read_text()
         self.assertIn("cron: '30 23 * * *'", daily)
-        self.assertIn("--mode collect", daily)
+        self.assertIn("python main.py --mode collect", daily)
         self.assertNotIn("FEISHU_APP_ID", daily)
         self.assertIn("cron: '25 22 * * 0'", weekly)
         self.assertIn("--previous-week", weekly)
@@ -163,12 +163,9 @@ class CountryPreviewWorkflowTests(unittest.TestCase):
         for secret_name in expected_group_secrets.values():
             self.assertEqual(weekly.count(f"secrets.{secret_name}"), 2)
         self.assertIn("cron: '25 22 * * 0'", aggregate)
-        seven_daily = (
-            ROOT / ".github" / "workflows" / "seven-country-daily-collect.yml"
-        ).read_text()
-        self.assertIn("cron: '15 23 * * *'", seven_daily)
-        self.assertIn("python main.py --mode collect", seven_daily)
-        self.assertNotIn("FEISHU_APP_ID", seven_daily)
+        self.assertFalse(
+            (ROOT / ".github" / "workflows" / "seven-country-daily-collect.yml").exists()
+        )
 
 
 if __name__ == "__main__":

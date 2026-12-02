@@ -90,20 +90,13 @@ python main.py --mode publish --previous-week
 
 ## GitHub Actions
 
-The seven-country pipeline for 软件用研 collects candidates every day and publishes once a week on Monday:
+Seven-country (软件用研) and five-country (单国站点) reports share one daily RSS collection pass and one persistent candidate pool (`data/country_insights/candidates.json`), then publish independently every Monday:
 
 | Workflow | UTC+8 schedule | Behaviour |
 |---|---:|---|
-| `seven-country-daily-collect.yml` | Daily 07:15 | Collect daily seven-country RSS candidates into `data/seven_country_insights/candidates.json`; no PDF and no group message |
+| `country-insights-daily-collect.yml` | Daily 07:30 | Run `python main.py --mode collect` once per day to refresh the shared seven-country + multi-market candidate pool (`data/country_insights/candidates.json`); no PDF and no group message |
 | `daily-digest.yml` | Monday 06:25 | Merge the previous Monday-Sunday candidate pool with a final collection, generate the weekly seven-country PDF, archive it, and push to 软件用研 |
-
-The five country-specific reports are independent from the seven-country
-weekly digest. Their workflows run as follows:
-
-| Workflow | UTC+8 schedule | Behaviour |
-|---|---:|---|
-| `country-insights-daily-collect.yml` | Daily 07:30 | Collect one shared India, Indonesia, Nigeria, Pakistan, and Bangladesh candidate pool; no PDF and no group message |
-| `country-insights-weekly.yml` | Monday 06:25 | Finalize the previous Monday-Sunday period, generate five bilingual PDFs, archive them, and send each report to its country group |
+| `country-insights-weekly.yml` | Monday 06:25 | Filter the shared candidate pool for India, Indonesia, Nigeria, Pakistan, and Bangladesh, generate five bilingual PDFs, archive them, and send each report to its country group |
 
 The manual dispatch supports either the internal site-management test group or
 the five production country groups. All requested countries share one collection

@@ -1,4 +1,4 @@
-"""Persistent candidate pools for country-specific and seven-country weekly reports."""
+"""Shared persistent candidate pool for seven-country and five-country weekly reports."""
 
 from __future__ import annotations
 
@@ -14,9 +14,6 @@ from collectors.base import NewsItem
 STORE_VERSION = 1
 DEFAULT_STORE_PATH = (
     Path(__file__).parent / "data" / "country_insights" / "candidates.json"
-)
-SEVEN_COUNTRY_STORE_PATH = (
-    Path(__file__).parent / "data" / "seven_country_insights" / "candidates.json"
 )
 
 
@@ -90,8 +87,8 @@ def merge_and_save(
     *,
     path: Path = DEFAULT_STORE_PATH,
     collected_at: datetime | None = None,
-    retention_days: int = 21,
-    max_items: int = 5000,
+    retention_days: int = 14,
+    max_items: int = 8000,
 ) -> int:
     """Merge a daily collection into the pool and retain a short rolling history."""
     current = collected_at or datetime.now(timezone.utc)

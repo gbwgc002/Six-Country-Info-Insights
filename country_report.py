@@ -239,11 +239,14 @@ async def generate_and_publish(
 
     current = now or report_now()
     period = get_report_period(current, previous_week=previous_week)
-    cached_items = items_for_period(
-        start=period.start,
-        end=period.end,
-        path=store_path,
-        timezone_info=REPORT_TIMEZONE,
+    cached_items = _relevant_country_candidates(
+        items_for_period(
+            start=period.start,
+            end=period.end,
+            path=store_path,
+            timezone_info=REPORT_TIMEZONE,
+        ),
+        countries,
     )
     print(
         "📚 Loaded "

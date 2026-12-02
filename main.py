@@ -35,7 +35,7 @@ from collectors import (
     NewsItem,
 )
 from country_candidate_store import (
-    SEVEN_COUNTRY_STORE_PATH,
+    DEFAULT_STORE_PATH,
     items_for_period,
     merge_and_save,
 )
@@ -136,19 +136,19 @@ def _items_in_period(
 
 async def collect_daily_candidates(
     *,
-    store_path: Path = SEVEN_COUNTRY_STORE_PATH,
+    store_path: Path = DEFAULT_STORE_PATH,
     config_path: Path | None = None,
 ) -> int:
-    """Collect one daily seven-country snapshot into the persistent candidate pool."""
+    """Collect one daily seven-country snapshot into the shared candidate pool."""
     resolved_config_path = config_path or (
         Path(__file__).parent / "config" / "sources.yaml"
     )
     config = load_config(str(resolved_config_path))
-    print("📡 Collecting daily seven-country candidate pool (no group push)...")
+    print("📡 Collecting one shared daily seven-country candidate pool (no group push)...")
     all_items = await collect_all_sources(_weekly_collection_config(config))
     if not all_items:
         raise RuntimeError("No source items were collected; candidate pool unchanged")
-    total = merge_and_save(all_items, path=store_path, max_items=8000)
+    total = merge_and_save(all_items, path=store_path)
     print(
         f"✅ Collected {len(all_items)} raw items; "
         f"stored {total} deduplicated seven-country candidates"
@@ -159,7 +159,7 @@ async def collect_daily_candidates(
 async def main_async(
     *,
     previous_week: bool = False,
-    store_path: Path = SEVEN_COUNTRY_STORE_PATH,
+    store_path: Path = DEFAULT_STORE_PATH,
     now: datetime | None = None,
     config_path: Path | None = None,
 ) -> int:
@@ -498,8 +498,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--store-path",
         type=Path,
-        default=SEVEN_COUNTRY_STORE_PATH,
-        help="Persistent daily candidate pool JSON path.",
+        default=DEFAULT_STORE_PATH,
+        help="Shared persistent daily candidate pool JSON path.",
     )
     return parser.parse_args(argv)
 
