@@ -6,15 +6,20 @@ Collects user-research insights from Russia, India, Indonesia,
 Nigeria, Kenya, Pakistan, and Bangladesh — covering macro environment, commerce,
 digital ecosystems, pop culture, and mobile markets.
 
-Summarises with Gemini AI and pushes via Feishu bot / email.
+Daily runs accumulate a persistent candidate pool without pushing.
+Weekly runs (Monday) merge the week's candidate pool with a final collection,
+summarise with Gemini AI, and push via Feishu bot / email.
 """
 
+from __future__ import annotations
+
+import argparse
 import asyncio
+import copy
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import yaml
 from dotenv import load_dotenv
@@ -28,6 +33,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 from collectors import (
     collect_all_rss,
     NewsItem,
+)
+from country_candidate_store import (
+    DEFAULT_STORE_PATH,
+    items_for_period,
+    merge_and_save,
 )
 from processors import (
     GeminiSummarizer,
@@ -43,7 +53,12 @@ from publishers.feishu_archive import (
 )
 from publishers.feishu_publisher import FeishuPublisher
 from publishers.feishu_publisher import FeishuSendError
-from reporting import build_source_appendix
+from reporting import (
+    REPORT_TIMEZONE,
+    ReportPeriod,
+    build_source_appendix,
+    get_report_period,
+)
 from monitoring import (
     new_run_receipt,
     record_delivery,
@@ -52,11 +67,8 @@ from monitoring import (
 )
 
 
-REPORT_TIMEZONE = ZoneInfo("Asia/Shanghai")
-
-
 def report_now() -> datetime:
-    """Use Beijing time for report dates, including the 23:00 UTC schedule."""
+    """Use Beijing time for report dates, including the 22:25 UTC schedule."""
     return datetime.now(REPORT_TIMEZONE)
 
 
@@ -87,8 +99,71 @@ async def collect_all_sources(config: dict) -> list[NewsItem]:
     return all_items
 
 
-async def main_async():
-    """Main entry point (Async)."""
+def _weekly_collection_config(config: dict) -> dict:
+    """Raise per-source item caps slightly so daily/weekly collection preserves coverage."""
+    weekly_config = copy.deepcopy(config)
+    for source in weekly_config.get("rss_sources", {}).values():
+        if source.get("enabled", True):
+            source["max_items"] = max(int(source.get("max_items", 10)), 20)
+    return weekly_config
+
+
+def _deduplicate_items(items: list[NewsItem]) -> list[NewsItem]:
+    selected: dict[str, NewsItem] = {}
+    for item in items:
+        key = item.url.strip().casefold() if item.url else item.title.casefold()
+        if key:
+            selected[key] = item
+    return list(selected.values())
+
+
+def _items_in_period(
+    items: list[NewsItem],
+    period: ReportPeriod,
+    *,
+    collected_at: datetime,
+) -> list[NewsItem]:
+    filtered = []
+    for item in items:
+        event_time = item.published or collected_at
+        if event_time.tzinfo is None:
+            event_time = event_time.replace(tzinfo=timezone.utc)
+        local_date = event_time.astimezone(REPORT_TIMEZONE).date()
+        if period.start <= local_date <= period.end:
+            filtered.append(item)
+    return filtered
+
+
+async def collect_daily_candidates(
+    *,
+    store_path: Path = DEFAULT_STORE_PATH,
+    config_path: Path | None = None,
+) -> int:
+    """Collect one daily seven-country snapshot into the shared candidate pool."""
+    resolved_config_path = config_path or (
+        Path(__file__).parent / "config" / "sources.yaml"
+    )
+    config = load_config(str(resolved_config_path))
+    print("📡 Collecting one shared daily seven-country candidate pool (no group push)...")
+    all_items = await collect_all_sources(_weekly_collection_config(config))
+    if not all_items:
+        raise RuntimeError("No source items were collected; candidate pool unchanged")
+    total = merge_and_save(all_items, path=store_path)
+    print(
+        f"✅ Collected {len(all_items)} raw items; "
+        f"stored {total} deduplicated seven-country candidates"
+    )
+    return 0
+
+
+async def main_async(
+    *,
+    previous_week: bool = False,
+    store_path: Path = DEFAULT_STORE_PATH,
+    now: datetime | None = None,
+    config_path: Path | None = None,
+) -> int:
+    """Weekly publish entry point (Async)."""
     monitor_receipt = new_run_receipt(
         "seven-country-daily", ["seven-country-daily"]
     )
@@ -96,15 +171,19 @@ async def main_async():
     delivery_required = os.environ.get("REQUIRE_FEISHU_DELIVERY", "").lower() in {
         "1", "true", "yes", "on"
     }
-    now = report_now()
+    current = now or report_now()
+    period = get_report_period(current, previous_week=previous_week)
     print(f"\n{'='*60}")
-    print(f"🔍 七国用研洞察 - {now.strftime('%Y-%m-%d %H:%M')}")
-    print(f"   EE1 · India · Indonesia · Nigeria · Kenya · Pakistan · Bangladesh")
+    print(f"🔍 七国用研洞察周报 - {current.strftime('%Y-%m-%d %H:%M')}")
+    print(f"   周期：{period.iso_range_label}")
+    print("   EE1 · India · Indonesia · Nigeria · Kenya · Pakistan · Bangladesh")
     print(f"{'='*60}\n")
 
     # Load config
-    config_path = Path(__file__).parent / "config" / "sources.yaml"
-    config = load_config(str(config_path))
+    resolved_config_path = config_path or (
+        Path(__file__).parent / "config" / "sources.yaml"
+    )
+    config = load_config(str(resolved_config_path))
 
     # Get output settings
     output_config = config.get("output", {})
@@ -116,20 +195,45 @@ async def main_async():
     )
     category_order = output_config.get("category_order", [])
 
-    # Collect from all sources
-    print("📡 Collecting from sources...")
-    all_items = await collect_all_sources(config)
-    print(f"   Total collected: {len(all_items)} items\n")
+    # Load daily candidate pool for the target week and merge a final collection
+    cached_items = items_for_period(
+        start=period.start,
+        end=period.end,
+        path=store_path,
+        timezone_info=REPORT_TIMEZONE,
+    )
+    print(
+        f"📚 Loaded {len(cached_items)} daily candidates for "
+        f"{period.start}–{period.end}"
+    )
+
+    print("📡 Running final collection from sources...")
+    fresh_raw = await collect_all_sources(_weekly_collection_config(config))
+    fresh_items = _items_in_period(fresh_raw, period, collected_at=current)
+    all_items = _deduplicate_items(cached_items + fresh_items)
+    print(
+        f"   Weekly pool: {len(all_items)} items "
+        f"({len(fresh_items)} from final collection)\n"
+    )
 
     if not all_items:
-        print("❌ No items collected. Check your configuration and network.")
+        print("❌ No items available for the weekly period. Check configuration and network.")
+        record_delivery(
+            monitor_receipt,
+            "seven-country-daily",
+            status="blocked",
+            error_code="content_missing",
+        )
+        write_receipt_atomic(monitor_receipt)
+        require_all_required_primary(monitor_receipt, delivery_required)
         return 1
 
-    # Process items (dedupe, filter, group)
+    # Process items (dedupe, rank across the 7-day period, group)
     print("🔄 Processing items...")
     categories = process_items(
         all_items,
         max_per_category=pre_ai_max_per_category,
+        apply_date_filter=False,
     )
     total_items = sum(len(items) for items in categories.values())
     print(f"   After processing: {total_items} items in {len(categories)} categories\n")
@@ -167,9 +271,12 @@ async def main_async():
                 category_order=category_order,
             )
 
-            # Generate highlights
-            print("✨ Generating daily highlights...")
-            highlights = await summarizer.generate_daily_highlights(categories, category_names)
+            # Generate weekly highlights
+            print("✨ Generating weekly highlights...")
+            highlights = await summarizer.generate_weekly_highlights(
+                categories,
+                category_names,
+            )
             print("   Highlights generated\n")
         except Exception as e:
             print(f"   AI error: {e}\n")
@@ -182,6 +289,18 @@ async def main_async():
         max_per_category=max_per_category,
         category_order=category_order,
     )
+    if not categories:
+        print("❌ No qualified items remained after processing.")
+        record_delivery(
+            monitor_receipt,
+            "seven-country-daily",
+            status="blocked",
+            error_code="content_missing",
+        )
+        write_receipt_atomic(monitor_receipt)
+        require_all_required_primary(monitor_receipt, delivery_required)
+        return 1
+
     country_counts: dict[str, int] = {}
     for items in categories.values():
         for item in items:
@@ -198,27 +317,36 @@ async def main_async():
 
     # Generate PDF for both email and Feishu
     email_sender = EmailSender()
-    source_appendix = build_source_appendix(config)
+    source_appendix = build_source_appendix(
+        config,
+        report_days=7,
+        max_per_category=max_per_category,
+        pre_ai_max_per_category=pre_ai_max_per_category,
+    )
     html_content = email_sender.render_email(
         categories,
         category_names,
         highlights,
-        date_label=now.strftime("%Y年%m月%d日"),
+        date_label=period.zh_label,
+        report_title="七国用研洞察周报",
+        highlights_title="⚡ 本周要点",
+        toc_title="📑 本周目录",
         source_appendix=source_appendix,
     )
-    date_str = now.strftime("%Y-%m-%d")
     pdf_path = None
 
     if WEASYPRINT_AVAILABLE:
         pdf_dir = Path(__file__).parent / "output"
         pdf_dir.mkdir(exist_ok=True)
-        pdf_path = str(pdf_dir / f"Seven_Country_Insights_{date_str}.pdf")
+        pdf_path = str(
+            pdf_dir / f"Seven_Country_Weekly_Insights_{period.filename_label}.pdf"
+        )
         email_sender.generate_pdf(html_content, pdf_path)
 
     # Send email with PDF attachment
     email_success = False
     if to_email:
-        subject = f"🔍 七国用研洞察 - {now.strftime('%m/%d')}"
+        subject = f"🔍 七国用研洞察周报 - {period.start:%m/%d}-{period.end:%m/%d}"
         email_success = email_sender.send(to_email, subject, html_content, pdf_path)
 
         if email_success:
@@ -235,7 +363,9 @@ async def main_async():
         publisher = FeishuPublisher()
         archive = FeishuArchiveManager(publisher)
         if publisher.is_configured():
-            title = feishu_config.get("title_format", "🔍 七国用研洞察 - {date}").format(date=date_str)
+            title = feishu_config.get(
+                "title_format", "🔍 七国用研洞察周报 - {date}"
+            ).format(date=period.iso_range_label)
 
             # Publish to Feishu Bot (Push)
             bot_config = publishers_config.get("feishu_bot", {})
@@ -282,6 +412,7 @@ async def main_async():
                                     categories,
                                     category_names,
                                     doc_url,
+                                    highlights_heading="本周要点",
                                 )
                             except FeishuSendError as exc:
                                 record_delivery(
@@ -347,14 +478,44 @@ async def main_async():
 
     require_all_required_primary(monitor_receipt, delivery_required)
 
-    print("\n✅ Daily insights digest completed!")
+    print("\n✅ Weekly seven-country insights digest completed!")
     return 0
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--mode",
+        choices=("collect", "publish"),
+        default="publish",
+        help="Daily collection updates the candidate pool; publish sends the weekly digest.",
+    )
+    parser.add_argument(
+        "--previous-week",
+        action="store_true",
+        help="Publish the previous Monday–Sunday natural week.",
+    )
+    parser.add_argument(
+        "--store-path",
+        type=Path,
+        default=DEFAULT_STORE_PATH,
+        help="Shared persistent daily candidate pool JSON path.",
+    )
+    return parser.parse_args(argv)
+
+
 def main():
-    """Wrapper for async main."""
-    sys.exit(asyncio.run(main_async()))
+    """Wrapper for async collect/publish entry points."""
+    args = parse_args()
+    if args.mode == "collect":
+        result = collect_daily_candidates(store_path=args.store_path)
+    else:
+        result = main_async(
+            previous_week=args.previous_week,
+            store_path=args.store_path,
+        )
+    sys.exit(asyncio.run(result))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -2,7 +2,54 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from math import ceil
+from zoneinfo import ZoneInfo
+
+
+REPORT_TIMEZONE = ZoneInfo("Asia/Shanghai")
+
+
+@dataclass(frozen=True)
+class ReportPeriod:
+    start: date
+    end: date
+
+    @property
+    def zh_label(self) -> str:
+        return f"{self.start:%Y年%m月%d日} 至 {self.end:%Y年%m月%d日}"
+
+    @property
+    def en_label(self) -> str:
+        return f"{self.start:%b %d, %Y} – {self.end:%b %d, %Y}"
+
+    @property
+    def filename_label(self) -> str:
+        return f"{self.start:%Y-%m-%d}_{self.end:%Y-%m-%d}"
+
+    @property
+    def iso_range_label(self) -> str:
+        return f"{self.start:%Y-%m-%d} 至 {self.end:%Y-%m-%d}"
+
+
+def get_report_period(
+    now: datetime | None = None,
+    *,
+    previous_week: bool = False,
+) -> ReportPeriod:
+    """Return either the previous Monday-Sunday natural week or a rolling 7-day period."""
+    current = now or datetime.now(REPORT_TIMEZONE)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=REPORT_TIMEZONE)
+    today = current.astimezone(REPORT_TIMEZONE).date()
+    if previous_week:
+        end = today - timedelta(days=today.weekday() + 1)
+        start = end - timedelta(days=6)
+    else:
+        end = today
+        start = end - timedelta(days=6)
+    return ReportPeriod(start=start, end=end)
 
 
 PUBLIC_LABEL_REPLACEMENTS = {

@@ -407,15 +407,29 @@ Return ONLY a valid JSON object:
         return title, summary, is_translated
 
     # ──────────────────────────────────────────────
-    #  Daily highlights
+    #  Highlights (daily / weekly)
     # ──────────────────────────────────────────────
+
+    async def generate_weekly_highlights(
+        self,
+        items_by_category: dict[str, list[NewsItem]],
+        category_names: dict[str, str],
+    ) -> str:
+        """Generate weekly seven-country highlights with HTML formatting."""
+        return await self.generate_daily_highlights(
+            items_by_category,
+            category_names,
+            weekly=True,
+        )
 
     async def generate_daily_highlights(
         self,
         items_by_category: dict[str, list[NewsItem]],
-        category_names: dict[str, str]
+        category_names: dict[str, str],
+        *,
+        weekly: bool = False,
     ) -> str:
-        """Generate daily highlights with HTML formatting."""
+        """Generate daily or weekly highlights with HTML formatting."""
 
         content_parts = []
         for category, items in items_by_category.items():
@@ -425,10 +439,20 @@ Return ONLY a valid JSON object:
                 content_parts.append(f"- {item.title} ({item.source})")
 
         all_content = "\n".join(content_parts)
+        cadence_prompt = (
+            "select the top 3 most important weekly insights for product teams and user researchers from this week's news list."
+            if weekly
+            else "select the top 3 most important insights for product teams and user researchers today."
+        )
+        fallback_message = (
+            "本周七国洞察收集完成，请查看下方详情。"
+            if weekly
+            else "今日七国洞察收集完成，请查看下方详情。"
+        )
 
         prompt = f"""You are a senior user-research analyst covering seven emerging markets: Russia, India, Indonesia, Nigeria, Kenya, Pakistan, Bangladesh.
 
-Based on the following news list, select the top 3 most important insights for product teams and user researchers today.
+Based on the following news list, {cadence_prompt}
 
 News List:
 {all_content}
@@ -476,11 +500,11 @@ Return ONLY a valid JSON object:
                 print(f"JSON Parse Error for highlights: {text_response[:50]}...")
                 return self._format_highlights_html(text_response)
 
-            return "今日七国洞察收集完成，请查看下方详情。"
+            return fallback_message
 
         except Exception as e:
             print(f"Highlights error: {e}")
-            return "今日七国洞察收集完成，请查看下方详情。"
+            return fallback_message
 
     async def generate_country_highlights(
         self,

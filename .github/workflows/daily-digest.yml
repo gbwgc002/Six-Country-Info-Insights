@@ -1,9 +1,9 @@
 name: Seven-Country Info Insights
 
 on:
-  # 每天北京时间早上06:25运行 (UTC 22:25 前一天)
+  # 每周一北京时间早上06:25汇总发布上一自然周的七国洞察周报 (UTC 周日 22:25)
   schedule:
-    - cron: '25 22 * * *'
+    - cron: '25 22 * * 0'
 
   # 手动触发
   workflow_dispatch:
@@ -18,13 +18,18 @@ on:
         required: false
         type: boolean
         default: false
+      previous_week:
+        description: 'Publish the previous Monday-Sunday natural week instead of rolling 7 days'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   # Keep production schedules serialized, while every manual test gets its own group.
-  group: seven-country-daily-digest-${{ github.event_name == 'schedule' && 'production' || github.run_id }}
+  group: seven-country-weekly-digest-${{ github.event_name == 'schedule' && 'production' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -45,7 +50,7 @@ jobs:
         run: |
           sudo apt-get update
           # WeasyPrint dependencies
-          sudo apt-get install -y libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf2.0-0 libffi-dev shared-mime-info
+          sudo apt-get install -y libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info
           # Chinese fonts for PDF generation
           sudo apt-get install -y fonts-noto-cjk fonts-wqy-zenhei fonts-wqy-microhei
 
@@ -85,7 +90,11 @@ jobs:
           MONITOR_RECEIPT_PATH: output/monitor/receipt.json
 
         run: |
-          python main.py
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.previous_week }}" = "true" ]; then
+            python main.py --mode publish --previous-week
+          else
+            python main.py --mode publish
+          fi
 
       - name: Upload debug log (on failure)
         if: failure()
@@ -107,3 +116,12 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 30
+
+      - name: Upload weekly PDF for QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seven-country-weekly-insights-${{ github.run_id }}
+          path: output/Seven_Country_Weekly_Insights_*.pdf
+          if-no-files-found: ignore
+          retention-days: 14

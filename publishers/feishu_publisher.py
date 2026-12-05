@@ -846,15 +846,18 @@ class FeishuPublisher:
         category_names: dict,
         doc_url: str = None,
         bilingual: bool = False,
+        highlights_heading: str | None = None,
     ) -> str:
         """Construct Feishu Interactive Card JSON content.
 
         Args:
             title: Card title
-            highlights: Today's highlights text (top 3 eye-catching items)
+            highlights: Highlights text (top 3 eye-catching items)
             categories: Dict of category -> list of NewsItem (unused in simplified card)
             category_names: Dict of category_id -> display name (unused in simplified card)
             doc_url: Optional URL to the full document for click-through
+            bilingual: Whether to use bilingual headings and button labels
+            highlights_heading: Optional custom heading text for highlights section
         """
         elements = []
 
@@ -871,12 +874,15 @@ class FeishuPublisher:
                 re.sub(r'<[^>]+>', '', readable_highlights).strip()
             )
             clean_highlights = re.sub(r'\n{3,}', '\n\n', clean_highlights)
+            heading = highlights_heading or (
+                '本周要点 / Weekly Highlights' if bilingual else '今日要点'
+            )
             elements.append({
                 "tag": "div",
                 "text": {
                     "tag": "lark_md",
                     "content": (
-                        f"**⚡ {'本周要点 / Weekly Highlights' if bilingual else '今日要点'}**"
+                        f"**⚡ {heading}**"
                         f"\n\n{clean_highlights}"
                     )
                 }
@@ -945,16 +951,19 @@ class FeishuPublisher:
         category_names: dict,
         doc_url: str = None,
         bilingual: bool = False,
+        highlights_heading: str | None = None,
     ):
         """Send the news digest as an interactive card.
 
         Args:
             chat_id: Feishu chat ID to send to
             title: Card title
-            highlights: Today's highlights text
+            highlights: Highlights text
             categories: Dict of category -> list of NewsItem
             category_names: Dict of category_id -> display name
             doc_url: Optional URL to the full document for click-through
+            bilingual: Whether to use bilingual labels
+            highlights_heading: Optional custom heading text for highlights section
         """
         if not self.is_configured():
              print("Feishu publisher not configured.")
@@ -968,6 +977,7 @@ class FeishuPublisher:
             category_names,
             doc_url,
             bilingual=bilingual,
+            highlights_heading=highlights_heading,
         )
         return await self._send_message(chat_id, "interactive", card_content)
 
