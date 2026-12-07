@@ -1,7 +1,41 @@
 {
   "acknowledgement_definition": "Feishu API accepted; not member read confirmation",
-  "generated_at": "2026-12-07T10:13:01.115Z",
+  "generated_at": "2026-12-07T22:10:22.290Z",
   "records": [
+    {
+      "delay_minutes": null,
+      "delivery_status": "already_delivered",
+      "destination_tier": "production",
+      "errors": [],
+      "feishu_api_acked_at": null,
+      "feishu_created_at": null,
+      "feishu_send": {
+        "api_ack_at": null,
+        "attempt_count": 0,
+        "error_code": null,
+        "feishu_create_time": null,
+        "request_started_at": null,
+        "status": "already_delivered"
+      },
+      "id": "47930923855-1-ai-insights-weekly",
+      "pipeline": "ai-insights-weekly",
+      "planned_at": "2026-12-07T08:47:00.000Z",
+      "push_requested_at": null,
+      "report_date": "2026-12-07",
+      "run_attempt": 1,
+      "run_id": "47930923855",
+      "run_url": "https://github.com/gbwgc002/Six-Country-Info-Insights/actions/runs/47930923855",
+      "status": "already_delivered",
+      "target_key": "ai-insights-weekly",
+      "target_label": "软件用研 · AI洞察周报",
+      "trigger": "schedule",
+      "trigger_scope": "scheduled-production",
+      "workflow_completed_at": "2026-12-07T22:10:02.000Z",
+      "workflow_conclusion": "success",
+      "workflow_created_at": "2026-12-07T22:09:19.000Z",
+      "workflow_name": "AI Insights Weekly Publish",
+      "workflow_started_at": "2026-12-07T22:09:19.000Z"
+    },
     {
       "delay_minutes": null,
       "delivery_status": "acknowledged",
