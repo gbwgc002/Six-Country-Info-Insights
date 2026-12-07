@@ -15,6 +15,11 @@ on:
           - nigeria
           - pakistan
           - bangladesh
+      previous_week:
+        description: Preview the previous Monday-Sunday natural week instead of rolling 7 days
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   send-country-preview:
@@ -51,7 +56,12 @@ jobs:
           FEISHU_CHAT_ID_NIGERIA: ${{ secrets.FEISHU_GROUP_ZHANDIANGUANLIYONGYANNEIBU }}
           FEISHU_CHAT_ID_PAKISTAN: ${{ secrets.FEISHU_GROUP_ZHANDIANGUANLIYONGYANNEIBU }}
           FEISHU_CHAT_ID_BANGLADESH: ${{ secrets.FEISHU_GROUP_ZHANDIANGUANLIYONGYANNEIBU }}
-        run: python country_report.py --mode publish --countries "${{ inputs.country }}"
+        run: |
+          if [ "${{ inputs.previous_week }}" = "true" ]; then
+            python country_report.py --mode publish --countries "${{ inputs.country }}" --previous-week
+          else
+            python country_report.py --mode publish --countries "${{ inputs.country }}"
+          fi
 
       - name: Upload generated PDF for QA
         if: always()
