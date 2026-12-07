@@ -1,6 +1,6 @@
 {
   "acknowledgement_definition": "Feishu API accepted; not member read confirmation",
-  "generated_at": "2026-12-07T10:05:16.540Z",
+  "generated_at": "2026-12-07T10:08:19.878Z",
   "records": [
     {
       "delay_minutes": null,
@@ -35,6 +35,40 @@
       "workflow_created_at": "2026-12-07T10:03:40.000Z",
       "workflow_name": "AI Insights Weekly Publish",
       "workflow_started_at": "2026-12-07T10:03:40.000Z"
+    },
+    {
+      "delay_minutes": null,
+      "delivery_status": "acknowledged",
+      "destination_tier": "production",
+      "errors": [],
+      "feishu_api_acked_at": "2026-12-07T10:08:02.365Z",
+      "feishu_created_at": "2026-12-07T10:08:02.123Z",
+      "feishu_send": {
+        "api_ack_at": "2026-12-07T10:08:02.365Z",
+        "attempt_count": 1,
+        "error_code": null,
+        "feishu_create_time": "2026-12-07T10:08:02.123Z",
+        "request_started_at": "2026-12-07T10:08:01.474Z",
+        "status": "acknowledged"
+      },
+      "id": "47796271160-1-seven-country-daily",
+      "pipeline": "seven-country-daily",
+      "planned_at": null,
+      "push_requested_at": "2026-12-07T10:08:01.474Z",
+      "report_date": "2026-12-07",
+      "run_attempt": 1,
+      "run_id": "47796271160",
+      "run_url": "https://github.com/gbwgc002/Six-Country-Info-Insights/actions/runs/47796271160",
+      "status": "normal",
+      "target_key": "seven-country-daily",
+      "target_label": "软件用研 · 七国周报",
+      "trigger": "workflow_dispatch",
+      "trigger_scope": "manual-production",
+      "workflow_completed_at": "2026-12-07T10:08:07.000Z",
+      "workflow_conclusion": "success",
+      "workflow_created_at": "2026-12-07T10:03:36.000Z",
+      "workflow_name": "Seven-Country Info Insights",
+      "workflow_started_at": "2026-12-07T10:03:36.000Z"
     },
     {
       "delay_minutes": null,
