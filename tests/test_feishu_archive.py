@@ -196,6 +196,12 @@ class ArchiveRoutingTests(unittest.IsolatedAsyncioTestCase):
             FeishuArchiveManager.classify_report("🔍 六国用研洞察 - 2026-08-10.pdf"),
             SIX_COUNTRY,
         )
+        self.assertEqual(
+            FeishuArchiveManager.classify_report(
+                "🔍 七国用研洞察周报 - 2026-11-30 至 2026-12-06.pdf"
+            ),
+            SIX_COUNTRY,
+        )
         self.assertIsNone(
             FeishuArchiveManager.classify_report("unrelated research report.pdf")
         )
@@ -214,8 +220,8 @@ class MigrationIsolationTests(unittest.TestCase):
         self.assertIn("python ai_insights.py collect", daily)
         self.assertIn('cron: "47 8 * * 1"', weekly)
         self.assertIn("python ai_insights.py publish", weekly)
-        self.assertIn("cron: '25 22 * * *'", six)
-        self.assertIn("python main.py", six)
+        self.assertIn("cron: '25 22 * * 0'", six)
+        self.assertIn("python main.py --mode publish", six)
         self.assertIn("workflow_dispatch:", migration)
         self.assertNotIn("schedule:", migration)
         self.assertNotIn("FEISHU_BOT_CHAT_ID", migration)

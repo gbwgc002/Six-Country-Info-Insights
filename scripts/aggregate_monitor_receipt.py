@@ -19,8 +19,8 @@ ON_TIME_MINUTES = 15
 WORKFLOWS: dict[str, dict[str, Any]] = {
     "Seven-Country Info Insights": {
         "pipeline": "seven-country-daily",
-        "targets": {"seven-country-daily": "软件用研 · 七国日报"},
-        "schedule": {"weekday": None, "hour": 6, "minute": 25},
+        "targets": {"seven-country-daily": "软件用研 · 七国周报"},
+        "schedule": {"weekday": 0, "hour": 6, "minute": 25},
     },
     "AI Insights Weekly Publish": {
         "pipeline": "ai-insights-weekly",

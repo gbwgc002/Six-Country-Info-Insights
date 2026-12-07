@@ -996,9 +996,9 @@ output:
 publishers:
   feishu:
     enabled: true
-    title_format: "🔍 七国用研洞察 - {date}"
+    title_format: "🔍 七国用研洞察周报 - {date}"
 
   feishu_bot:
     enabled: true
     chat_id: ""
-    title_format: "🔍 七国用研洞察 - {date}"
+    title_format: "🔍 七国用研洞察周报 - {date}"

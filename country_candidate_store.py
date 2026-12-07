@@ -1,4 +1,4 @@
-"""Persistent candidate pool for the five country-specific weekly reports."""
+"""Shared persistent candidate pool for seven-country and five-country weekly reports."""
 
 from __future__ import annotations
 
@@ -87,8 +87,8 @@ def merge_and_save(
     *,
     path: Path = DEFAULT_STORE_PATH,
     collected_at: datetime | None = None,
-    retention_days: int = 21,
-    max_items: int = 5000,
+    retention_days: int = 14,
+    max_items: int = 8000,
 ) -> int:
     """Merge a daily collection into the pool and retain a short rolling history."""
     current = collected_at or datetime.now(timezone.utc)
