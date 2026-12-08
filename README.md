@@ -116,7 +116,6 @@ The independent AI Insights workflows run as follows:
 |---|---:|---|
 | `ai-insights-daily.yml` | Daily 07:30 | Collect, score, deduplicate, and append candidates to the current natural-week Feishu document; no group message |
 | `ai-insights-weekly.yml` | Monday 16:47 | Finalize the previous natural week, generate and upload a styled PDF, then send one PDF-linked card to 软件用研 |
-| `ai-design-combined-weekly.yml` | After the weekly AI workflow completes | Validate the latest design JSON feed, then send the combined design + user-research card to SW用户体验部; failures alert AI2D作业测试群 |
 
 Both pipelines use `gemini-3.6-flash`. The model can still be overridden with
 the `GEMINI_MODEL` environment variable for manual runs.
@@ -126,8 +125,6 @@ Add these **Repository Secrets** in GitHub:
 - `GOOGLE_SA_JSON`
 - `FEISHU_APP_ID`, `FEISHU_APP_SECRET`
 - `FEISHU_GROUP_RUANJIANYONGYAN_ID` (软件用研)
-- `FEISHU_GROUP_SWYONGHUTIYANBU_ID` (SW用户体验部)
-- `FEISHU_GROUP_AI2DZUOYECESHIQUN_ID` (AI2D作业测试群)
 - `FEISHU_GROUP_ZHANDIANGUANLIYONGYANNEIBU` (country-report test group)
 - `FEISHU_GROUP_Y26YINDU` (India)
 - `FEISHU_GROUP_Y26YINNI` (Indonesia)

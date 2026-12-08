@@ -324,30 +324,30 @@ class AggregatorTests(unittest.TestCase):
 
     def test_post_delivery_safe_error_is_preserved(self):
         receipt = new_run_receipt(
-            "ux-combined-weekly", ["ux-combined-weekly"]
+            "ai-insights-weekly", ["ai-insights-weekly"]
         )
         record_delivery(
             receipt,
-            "ux-combined-weekly",
+            "ai-insights-weekly",
             {
                 **empty_feishu_receipt("acknowledged"),
-                "api_ack_at": "2026-08-31T09:00:00Z",
+                "api_ack_at": "2026-08-31T08:55:00Z",
             },
         )
         record_delivery(
             receipt,
-            "ux-combined-weekly",
+            "ai-insights-weekly",
             error_code="state_save_failed",
         )
         event = {
             "workflow_run": {
                 "id": 790,
-                "name": "AI Design + Insights Weekly Push",
-                "event": "workflow_run",
+                "name": "AI Insights Weekly Publish",
+                "event": "schedule",
                 "conclusion": "failure",
-                "created_at": "2026-08-31T08:59:00Z",
-                "run_started_at": "2026-08-31T08:59:01Z",
-                "updated_at": "2026-08-31T09:01:00Z",
+                "created_at": "2026-08-31T08:48:00Z",
+                "run_started_at": "2026-08-31T08:48:05Z",
+                "updated_at": "2026-08-31T08:56:00Z",
             }
         }
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -496,51 +496,11 @@ class AggregatorTests(unittest.TestCase):
             self.assertEqual(len(payload["records"]), 1)
             self.assertEqual(payload["records"][0]["trigger_scope"], "manual-production")
 
-    def test_ux_alert_is_not_counted_as_formal_delivery(self):
-        receipt = new_run_receipt(
-            "ux-combined-weekly",
-            ["ux-combined-weekly"],
-            planned_at="2026-08-31T08:50:00Z",
-        )
-        record_delivery(
-            receipt, "ux-combined-weekly", status="blocked", error_code="feed_invalid"
-        )
-        record_delivery(
-            receipt,
-            "ux-combined-alert",
-            {**empty_feishu_receipt("acknowledged"), "api_ack_at": "2026-08-31T08:51:00Z"},
-            required=False,
-        )
-        event = {
-            "workflow_run": {
-                "id": 901,
-                "name": "AI Design + Insights Weekly Push",
-                "event": "workflow_run",
-                "conclusion": "failure",
-                "created_at": "2026-08-31T08:50:01Z",
-                "run_started_at": "2026-08-31T08:50:02Z",
-                "updated_at": "2026-08-31T08:51:01Z",
-            }
-        }
-        with tempfile.TemporaryDirectory() as temp_dir:
-            root = Path(temp_dir)
-            receipt_path = root / "receipt.json"
-            event_path = root / "event.json"
-            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
-            event_path.write_text(json.dumps(event), encoding="utf-8")
-            payload = aggregate(receipt_path, event_path, root / "out.json")
-        self.assertEqual(len(payload["records"]), 1)
-        self.assertEqual(payload["records"][0]["target_key"], "ux-combined-weekly")
-        self.assertEqual(payload["records"][0]["status"], "blocked")
-        self.assertEqual(payload["records"][0]["planned_at"], "2026-08-31T08:50:00.000Z")
-
-
 class WorkflowTests(unittest.TestCase):
     def test_workflows_upload_and_aggregate_receipt(self):
         production_files = [
             "daily-digest.yml",
             "ai-insights-weekly.yml",
-            "ai-design-combined-weekly.yml",
             "country-insights-weekly.yml",
         ]
         workflows = {
@@ -557,14 +517,16 @@ class WorkflowTests(unittest.TestCase):
         for workflow_name in (
             "Seven-Country Info Insights",
             "AI Insights Weekly Publish",
-            "AI Design + Insights Weekly Push",
             "Five-Country Weekly Insights",
         ):
             self.assertIn(workflow_name, monitor)
+        self.assertNotIn("AI Design + Insights Weekly Push", monitor)
+        self.assertFalse(
+            (ROOT / ".github/workflows/ai-design-combined-weekly.yml").exists()
+        )
         self.assertIn("push-monitor-runs.json", monitor)
         self.assertIn("contents: write", monitor)
         self.assertIn("github.event.workflow_run.event == 'schedule'", monitor)
-        self.assertIn("github.event.workflow_run.event == 'workflow_run'", monitor)
         self.assertIn("github.event.workflow_run.event == 'workflow_dispatch'", monitor)
 
 

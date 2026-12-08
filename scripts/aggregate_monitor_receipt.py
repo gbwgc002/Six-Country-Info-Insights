@@ -27,11 +27,6 @@ WORKFLOWS: dict[str, dict[str, Any]] = {
         "targets": {"ai-insights-weekly": "软件用研 · AI洞察周报"},
         "schedule": {"weekday": 0, "hour": 16, "minute": 47},
     },
-    "AI Design + Insights Weekly Push": {
-        "pipeline": "ux-combined-weekly",
-        "targets": {"ux-combined-weekly": "SW用户体验部 · AI设计与洞察周报"},
-        "schedule": None,
-    },
     "Five-Country Weekly Insights": {
         "pipeline": "country-weekly",
         "targets": {
@@ -130,13 +125,6 @@ def workflow_config(workflow_run: dict[str, Any], receipt: dict[str, Any]) -> di
 def planned_time(
     workflow_run: dict[str, Any], receipt: dict[str, Any], config: dict[str, Any]
 ) -> datetime | None:
-    # For the UX combined workflow, this is the upstream AI workflow completion
-    # recorded by the producer. Its own creation time is a safe missing-artifact
-    # fallback because workflow_run dispatch occurs at upstream completion.
-    if config["pipeline"] == "ux-combined-weekly":
-        return parse_timestamp(receipt.get("planned_at")) or parse_timestamp(
-            workflow_run.get("created_at")
-        )
     if workflow_run.get("event") != "schedule" or not config.get("schedule"):
         return None
     created = parse_timestamp(workflow_run.get("created_at"))
