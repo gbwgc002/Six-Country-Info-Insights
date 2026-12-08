@@ -117,8 +117,10 @@ The independent AI Insights workflows run as follows:
 | `ai-insights-daily.yml` | Daily 07:30 | Collect, score, deduplicate, and append candidates to the current natural-week Feishu document; no group message |
 | `ai-insights-weekly.yml` | Monday 16:47 | Finalize the previous natural week, generate and upload a styled PDF, then send one PDF-linked card to 软件用研 |
 
-Both pipelines use `gemini-3.6-flash`. The model can still be overridden with
-the `GEMINI_MODEL` environment variable for manual runs.
+Both pipelines use `gemini-4-hydrogen` with tiered thinking levels (`MEDIUM` for
+per-item translation, screening, and deduplication; `HIGH` for weekly highlights
+and AI Insights final weekly digest synthesis). Override via `GEMINI_MODEL`,
+`GEMINI_THINKING_LEVEL`, and `GEMINI_SYNTHESIS_THINKING_LEVEL`.
 
 Add these **Repository Secrets** in GitHub:
 - `GOOGLE_CLOUD_PROJECT`
