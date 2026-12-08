@@ -16,13 +16,11 @@ DEFAULT_RECEIPT_PATH = Path("output/monitor/receipt.json")
 TARGETS: dict[str, dict[str, Any]] = {
     "seven-country-daily": {"label": "软件用研 · 七国周报", "role": "primary"},
     "ai-insights-weekly": {"label": "软件用研 · AI洞察周报", "role": "primary"},
-    "ux-combined-weekly": {"label": "SW用户体验部 · AI设计与洞察周报", "role": "primary"},
     "country-weekly-india": {"label": "印度站点 · 用研周报", "role": "primary"},
     "country-weekly-indonesia": {"label": "印尼站点 · 用研周报", "role": "primary"},
     "country-weekly-nigeria": {"label": "尼日利亚站点 · 用研周报", "role": "primary"},
     "country-weekly-pakistan": {"label": "巴基斯坦站点 · 用研周报", "role": "primary"},
     "country-weekly-bangladesh": {"label": "孟加拉站点 · 用研周报", "role": "primary"},
-    "ux-combined-alert": {"label": "AI设计作业测试群 · 异常提醒", "role": "alert"},
 }
 DELIVERY_STATUSES = {
     "pending", "acknowledged", "failed", "unknown", "not_attempted",
@@ -315,7 +313,7 @@ def _safe_provider_code(value: Any) -> str | int | float | None:
 def _safe_pipeline(value: Any) -> str:
     allowed = {
         "seven-country-daily", "ai-insights-weekly",
-        "ux-combined-weekly", "country-weekly",
+        "country-weekly",
     }
     return value if isinstance(value, str) and value in allowed else "seven-country-daily"
 

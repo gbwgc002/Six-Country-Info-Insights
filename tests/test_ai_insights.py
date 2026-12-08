@@ -343,16 +343,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(software_group_secret, workflows["daily-digest.yml"])
         self.assertIn(software_group_secret, workflows["ai-insights-daily.yml"])
         self.assertIn(software_group_secret, workflows["ai-insights-weekly.yml"])
-
-        combined = workflows["ai-design-combined-weekly.yml"]
-        self.assertIn(
-            "secrets.FEISHU_GROUP_SWYONGHUTIYANBU_ID",
-            combined,
-        )
-        self.assertIn(
-            "secrets.FEISHU_GROUP_AI2DZUOYECESHIQUN_ID",
-            combined,
-        )
+        self.assertNotIn("ai-design-combined-weekly.yml", workflows)
 
         all_workflows = "\n".join(workflows.values())
         self.assertNotIn("secrets.FEISHU_BOT_CHAT_ID", all_workflows)
