@@ -34,7 +34,8 @@ jobs:
         env:
           GOOGLE_CLOUD_PROJECT: ${{ secrets.GOOGLE_CLOUD_PROJECT }}
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
-          GEMINI_MODEL: gemini-3.6-flash
+          GEMINI_MODEL: gemini-4-hydrogen
+          GEMINI_THINKING_LEVEL: MEDIUM
           FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
           FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
           FEISHU_ADMIN_OPEN_ID: ${{ secrets.FEISHU_ADMIN_OPEN_ID }}

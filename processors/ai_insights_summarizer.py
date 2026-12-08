@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from google.genai import types
-
 from collectors.base import NewsItem
 from processors.summarizer import GeminiSummarizer
 
@@ -228,14 +226,15 @@ class AIInsightsSummarizer(GeminiSummarizer):
         prompt: str,
         *,
         json_mode: bool = False,
-        max_output_tokens: int = 8192,
+        max_output_tokens: int = 65536,
+        thinking_level: str | None = None,
     ) -> str:
-        config = types.GenerateContentConfig(
+        config = self._build_generation_config(
+            json_mode=json_mode,
             temperature=0.15,
             max_output_tokens=max_output_tokens,
+            thinking_level=thinking_level,
         )
-        if json_mode:
-            config.response_mime_type = "application/json"
 
         async with self.semaphore:
             response = await self.client.aio.models.generate_content(
@@ -244,16 +243,7 @@ class AIInsightsSummarizer(GeminiSummarizer):
                 config=config,
             )
 
-        if not response or not response.candidates:
-            raise RuntimeError("Gemini returned no valid response")
-        candidate = response.candidates[0]
-        if not candidate.content or not candidate.content.parts:
-            return ""
-        return "".join(
-            part.text or ""
-            for part in candidate.content.parts
-            if getattr(part, "text", None) is not None
-        ).strip()
+        return self._extract_response_text(response)
 
     async def score_items(
         self,
@@ -455,7 +445,11 @@ class AIInsightsSummarizer(GeminiSummarizer):
         raw = await self._call_extended(
             prompt,
             json_mode=True,
-            max_output_tokens=10000,
+            thinking_level=getattr(
+                self,
+                "synthesis_thinking_level",
+                self.DEFAULT_SYNTHESIS_THINKING_LEVEL,
+            ),
         )
         data = json.loads(_clean_json_response(raw))
         known_urls = extract_urls(collected_text)

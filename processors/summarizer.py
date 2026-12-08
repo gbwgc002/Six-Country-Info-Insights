@@ -75,13 +75,87 @@ VALID_CATEGORIES = {
 class GeminiSummarizer:
     """Use Gemini (Vertex AI) to summarize, translate and highlight insights."""
 
-    # Default model. NOTE: gemini-2.0-flash was retired by Google on
-    # 2026-06-01 and now returns 404 NOT_FOUND on Vertex AI, which silently
-    # broke summaries/translations/highlights. We default to a current model
-    # and allow overriding via the GEMINI_MODEL env var so future model
-    # migrations need no code change.
-    # gemini-3.6-flash is the stable production model used by both digests.
-    DEFAULT_MODEL = "gemini-3.6-flash"
+    # Default model. NOTE: gemini-3.6-flash shuts down on 2027-01-28, and
+    # gemini-4-hydrogen is Google's official replacement on Vertex AI.
+    # Override via GEMINI_MODEL without code changes when future models land.
+    DEFAULT_MODEL = "gemini-4-hydrogen"
+    # Tiered thinking levels for Gemini 4 Hydrogen:
+    # - MEDIUM for bulk per-item translation, screening, and deduplication
+    # - HIGH for weekly highlights and final editorial digest synthesis
+    DEFAULT_THINKING_LEVEL = "MEDIUM"
+    DEFAULT_SYNTHESIS_THINKING_LEVEL = "HIGH"
+    # On Gemini 4 Hydrogen, max_output_tokens covers BOTH thinking and final
+    # output tokens. Keep the 65,536 single-request ceiling to avoid truncation.
+    DEFAULT_MAX_OUTPUT_TOKENS = 65536
+    VALID_THINKING_LEVELS = frozenset({"LOW", "MEDIUM", "HIGH", "XHIGH"})
+
+    @staticmethod
+    def _is_gemini_4_model(model_name: str) -> bool:
+        return (model_name or "").strip().lower().startswith("gemini-4")
+
+    @classmethod
+    def _normalize_thinking_level(
+        cls,
+        value: Optional[str],
+        fallback: str,
+    ) -> str:
+        raw = (value or "").strip().upper()
+        if not raw:
+            return fallback
+        if raw not in cls.VALID_THINKING_LEVELS:
+            allowed = ", ".join(sorted(cls.VALID_THINKING_LEVELS))
+            raise ValueError(
+                f"Invalid Gemini thinking level {value!r}; expected one of: {allowed}"
+            )
+        return raw
+
+    @staticmethod
+    def _extract_response_text(response) -> str:
+        """Join non-thought text parts from the first candidate."""
+        if not response or not response.candidates:
+            raise RuntimeError("Gemini returned no valid response")
+        candidate = response.candidates[0]
+        if not candidate.content or not candidate.content.parts:
+            return ""
+        return "".join(
+            part.text
+            for part in candidate.content.parts
+            if getattr(part, "text", None) is not None
+            and not getattr(part, "thought", False)
+        ).strip()
+
+    def _build_generation_config(
+        self,
+        *,
+        json_mode: bool = False,
+        temperature: Optional[float] = None,
+        max_output_tokens: Optional[int] = None,
+        thinking_level: Optional[str] = None,
+    ) -> types.GenerateContentConfig:
+        model_name = getattr(self, "model_name", self.DEFAULT_MODEL)
+        default_level = getattr(self, "thinking_level", self.DEFAULT_THINKING_LEVEL)
+        if self._is_gemini_4_model(model_name):
+            level = self._normalize_thinking_level(thinking_level, default_level)
+            output_limit = max(
+                int(max_output_tokens or 0),
+                self.DEFAULT_MAX_OUTPUT_TOKENS,
+            )
+            # Gemini 4 Hydrogen ignores in-range temperature and rejects out-of-range
+            # values with HTTP 400; omit it per the official migration guide.
+            config = types.GenerateContentConfig(
+                max_output_tokens=output_limit,
+                thinking_config=types.ThinkingConfig(thinking_level=level),
+            )
+        else:
+            kwargs: dict = {
+                "max_output_tokens": max_output_tokens or 4096,
+            }
+            if temperature is not None:
+                kwargs["temperature"] = temperature
+            config = types.GenerateContentConfig(**kwargs)
+        if json_mode:
+            config.response_mime_type = "application/json"
+        return config
 
     def __init__(
         self,
@@ -89,9 +163,21 @@ class GeminiSummarizer:
         model: Optional[str] = None,
         project: str = "",  # Set your Google Cloud project ID
         location: str = "global",
+        thinking_level: Optional[str] = None,
+        synthesis_thinking_level: Optional[str] = None,
     ):
         # Resolve model: explicit arg > GEMINI_MODEL env var > default
         model = model or os.environ.get("GEMINI_MODEL") or self.DEFAULT_MODEL
+
+        # Resolve tiered thinking levels for Gemini 4 models
+        self.thinking_level = self._normalize_thinking_level(
+            thinking_level or os.environ.get("GEMINI_THINKING_LEVEL"),
+            self.DEFAULT_THINKING_LEVEL,
+        )
+        self.synthesis_thinking_level = self._normalize_thinking_level(
+            synthesis_thinking_level or os.environ.get("GEMINI_SYNTHESIS_THINKING_LEVEL"),
+            self.DEFAULT_SYNTHESIS_THINKING_LEVEL,
+        )
 
         # Resolve location: env var override > default ("global")
         location = os.environ.get("GOOGLE_CLOUD_LOCATION", location)
@@ -137,20 +223,34 @@ class GeminiSummarizer:
         # Track whether we've already warned about a retired/unavailable model
         # so the log isn't flooded across dozens of concurrent calls.
         self._model_error_logged = False
-        print(f"   🧠 Gemini model: {self.model_name} (project={project}, location={location})")
+        thinking_info = (
+            f", thinking={self.thinking_level}/{self.synthesis_thinking_level}"
+            if self._is_gemini_4_model(self.model_name)
+            else ""
+        )
+        print(
+            f"   🧠 Gemini model: {self.model_name} "
+            f"(project={project}, location={location}{thinking_info})"
+        )
 
     # ──────────────────────────────────────────────
     #  Low-level call
     # ──────────────────────────────────────────────
 
-    async def _call(self, prompt: str, *, json_mode: bool = False) -> str:
+    async def _call(
+        self,
+        prompt: str,
+        *,
+        json_mode: bool = False,
+        thinking_level: Optional[str] = None,
+    ) -> str:
         """Unified Gemini call, returns plain text."""
-        config = types.GenerateContentConfig(
+        config = self._build_generation_config(
+            json_mode=json_mode,
             temperature=0.2,
             max_output_tokens=4096,
+            thinking_level=thinking_level,
         )
-        if json_mode:
-            config.response_mime_type = "application/json"
 
         async with self.semaphore:
             try:
@@ -171,19 +271,11 @@ class GeminiSummarizer:
                     print(
                         f"   ❌ Gemini model '{self.model_name}' appears unavailable "
                         f"(retired/404). Set the GEMINI_MODEL env var to a current "
-                        f"model (e.g. gemini-2.5-flash). Error: {msg[:200]}"
+                        f"model (e.g. gemini-4-hydrogen). Error: {msg[:200]}"
                     )
                 raise
 
-        if not response or not response.candidates:
-            raise RuntimeError("Gemini returned no valid response")
-
-        candidate = response.candidates[0]
-        if candidate.content and candidate.content.parts:
-            text = candidate.content.parts[0].text
-            return text.strip() if text else ""
-
-        return ""
+        return self._extract_response_text(response)
 
     # ──────────────────────────────────────────────
     #  Translation
@@ -476,7 +568,17 @@ Return ONLY a valid JSON object:
 """
 
         try:
-            text_response = _clean_json_response(await self._call(prompt, json_mode=True))
+            text_response = _clean_json_response(
+                await self._call(
+                    prompt,
+                    json_mode=True,
+                    thinking_level=getattr(
+                        self,
+                        "synthesis_thinking_level",
+                        self.DEFAULT_SYNTHESIS_THINKING_LEVEL,
+                    ),
+                )
+            )
 
             try:
                 data = json.loads(text_response)
@@ -548,7 +650,17 @@ Return ONLY valid JSON:
 """
         try:
             data = json.loads(
-                _clean_json_response(await self._call(prompt, json_mode=True))
+                _clean_json_response(
+                    await self._call(
+                        prompt,
+                        json_mode=True,
+                        thinking_level=getattr(
+                            self,
+                            "synthesis_thinking_level",
+                            self.DEFAULT_SYNTHESIS_THINKING_LEVEL,
+                        ),
+                    )
+                )
             )
             html_parts = []
             for index, highlight in enumerate(data.get("highlights", []), 1):
