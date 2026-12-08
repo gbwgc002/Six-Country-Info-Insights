@@ -167,6 +167,24 @@ class CountryPreviewWorkflowTests(unittest.TestCase):
             (ROOT / ".github" / "workflows" / "seven-country-daily-collect.yml").exists()
         )
 
+    def test_manual_previous_week_option_is_aligned_across_weekly_workflows(self):
+        seven = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "daily-digest.yml").read_text()
+        )
+        five = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "country-insights-weekly.yml").read_text()
+        )
+        preview = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "country-insight-preview.yml").read_text()
+        )
+        for workflow in (seven, five):
+            inputs = workflow[True]["workflow_dispatch"]["inputs"]
+            self.assertIn("previous_week", inputs)
+            self.assertTrue(inputs["previous_week"]["default"])
+        preview_inputs = preview[True]["workflow_dispatch"]["inputs"]
+        self.assertIn("previous_week", preview_inputs)
+        self.assertFalse(preview_inputs["previous_week"]["default"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,6 +26,11 @@ on:
           - nigeria
           - pakistan
           - bangladesh
+      previous_week:
+        description: Publish the previous Monday-Sunday natural week instead of rolling 7 days
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: country-insights-weekly-publish
@@ -111,6 +116,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             python country_report.py --mode publish --countries all --previous-week
+          elif [ "${{ inputs.previous_week }}" = "true" ]; then
+            python country_report.py --mode publish --countries "${{ inputs.country }}" --previous-week
           else
             python country_report.py --mode publish --countries "${{ inputs.country }}"
           fi

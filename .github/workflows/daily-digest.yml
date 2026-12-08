@@ -22,7 +22,7 @@ on:
         description: 'Publish the previous Monday-Sunday natural week instead of rolling 7 days'
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
