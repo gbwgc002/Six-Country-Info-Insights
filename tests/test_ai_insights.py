@@ -119,10 +119,10 @@ class SourceIsolationTests(unittest.TestCase):
         self.assertIn("nngroup", ai_insights["rss_sources"])
         self.assertEqual(
             GeminiSummarizer.DEFAULT_MODEL,
-            "gemini-4-hydrogen",
+            "gemini-helium",
         )
         self.assertEqual(GeminiSummarizer.DEFAULT_THINKING_LEVEL, "MEDIUM")
-        self.assertEqual(GeminiSummarizer.DEFAULT_SYNTHESIS_THINKING_LEVEL, "HIGH")
+        self.assertEqual(GeminiSummarizer.DEFAULT_SYNTHESIS_THINKING_LEVEL, "XHIGH")
         self.assertEqual(GeminiSummarizer.DEFAULT_MAX_OUTPUT_TOKENS, 65536)
 
     def test_required_keyword_group_is_anded_with_primary_group(self):
@@ -338,9 +338,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("fonts-noto-cjk", weekly)
         self.assertIn("cron: '25 22 * * 0'", six_country)
         self.assertIn("python main.py --mode publish --previous-week", six_country)
-        self.assertIn("GEMINI_MODEL: gemini-4-hydrogen", six_country)
+        self.assertIn("GEMINI_MODEL: gemini-helium", six_country)
 
-    def test_ai_workflows_configure_gemini_4_hydrogen_tiered_thinking(self):
+    def test_ai_workflows_configure_gemini_helium_tiered_thinking(self):
         workflows = {
             path.name: path.read_text(encoding="utf-8")
             for path in (ROOT / ".github" / "workflows").glob("*.yml")
@@ -359,11 +359,11 @@ class WorkflowTests(unittest.TestCase):
             "ai-insights-weekly.yml",
         ]
         for name in ai_workflows:
-            self.assertIn("GEMINI_MODEL: gemini-4-hydrogen", workflows[name], name)
+            self.assertIn("GEMINI_MODEL: gemini-helium", workflows[name], name)
             self.assertIn("GEMINI_THINKING_LEVEL: MEDIUM", workflows[name], name)
         for name in synthesis_workflows:
             self.assertIn(
-                "GEMINI_SYNTHESIS_THINKING_LEVEL: HIGH",
+                "GEMINI_SYNTHESIS_THINKING_LEVEL: XHIGH",
                 workflows[name],
                 name,
             )
@@ -416,9 +416,9 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
             )
 
         instance = object.__new__(cls)
-        instance.model_name = "gemini-4-hydrogen"
+        instance.model_name = "gemini-helium"
         instance.thinking_level = "MEDIUM"
-        instance.synthesis_thinking_level = "HIGH"
+        instance.synthesis_thinking_level = "XHIGH"
         instance.semaphore = asyncio.Semaphore(5)
         instance._model_error_logged = False
         instance.client = SimpleNamespace(
@@ -428,12 +428,12 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
         )
         return instance, captured
 
-    def test_gemini_4_config_raises_token_cap_omits_temperature_and_validates_level(self):
-        summarizer = object.__new__(GeminiSummarizer)
-        summarizer.model_name = "gemini-4-hydrogen"
-        summarizer.thinking_level = "MEDIUM"
+    def test_gemini_helium_and_gemini_4_config_rules(self):
+        helium = object.__new__(GeminiSummarizer)
+        helium.model_name = "gemini-helium"
+        helium.thinking_level = "MEDIUM"
 
-        bulk_cfg = summarizer._build_generation_config(
+        bulk_cfg = helium._build_generation_config(
             json_mode=True,
             temperature=0.2,
             max_output_tokens=4096,
@@ -443,18 +443,35 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bulk_cfg.response_mime_type, "application/json")
         self.assertEqual(self._level_value(bulk_cfg), "MEDIUM")
 
-        synth_cfg = summarizer._build_generation_config(
+        synth_cfg = helium._build_generation_config(
             json_mode=True,
             temperature=0.15,
             max_output_tokens=10000,
-            thinking_level="high",
+            thinking_level="xhigh",
         )
         self.assertEqual(synth_cfg.max_output_tokens, 65536)
         self.assertIsNone(synth_cfg.temperature)
-        self.assertEqual(self._level_value(synth_cfg), "HIGH")
+        self.assertEqual(self._level_value(synth_cfg), "XHIGH")
+
+        minimal_cfg = helium._build_generation_config(thinking_level="minimal")
+        self.assertEqual(self._level_value(minimal_cfg), "MINIMAL")
 
         with self.assertRaises(ValueError):
-            summarizer._build_generation_config(thinking_level="MINIMAL")
+            helium._build_generation_config(thinking_level="ULTRA")
+
+        hydrogen = object.__new__(GeminiSummarizer)
+        hydrogen.model_name = "gemini-4-hydrogen"
+        hydrogen.thinking_level = "MEDIUM"
+        h_cfg = hydrogen._build_generation_config(
+            temperature=0.2,
+            max_output_tokens=4096,
+            thinking_level="HIGH",
+        )
+        self.assertEqual(h_cfg.max_output_tokens, 65536)
+        self.assertIsNone(h_cfg.temperature)
+        self.assertEqual(self._level_value(h_cfg), "HIGH")
+        with self.assertRaises(ValueError):
+            hydrogen._build_generation_config(thinking_level="MINIMAL")
 
     def test_legacy_model_config_preserves_temperature_and_low_token_cap(self):
         summarizer = object.__new__(GeminiSummarizer)
@@ -489,7 +506,7 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
             '{"ok": true}',
         )
 
-    async def test_tiered_thinking_routing_bulk_medium_and_synthesis_high(self):
+    async def test_tiered_thinking_routing_bulk_medium_and_synthesis_xhigh(self):
         item = NewsItem(
             title="India UPI hits record monthly volume",
             url="https://example.com/upi",
@@ -543,8 +560,12 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("印度数字支付持续扩张。", weekly_html)
         self.assertIn("India UPI grows.", country_html)
         self.assertEqual(
+            [model for model, _ in captured],
+            ["gemini-helium", "gemini-helium", "gemini-helium"],
+        )
+        self.assertEqual(
             [self._level_value(cfg) for _, cfg in captured],
-            ["MEDIUM", "HIGH", "HIGH"],
+            ["MEDIUM", "XHIGH", "XHIGH"],
         )
         self.assertTrue(all(cfg.temperature is None for _, cfg in captured))
         self.assertTrue(all(cfg.max_output_tokens == 65536 for _, cfg in captured))
@@ -603,8 +624,12 @@ class Gemini4ConfigAndRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(scored), 1)
         self.assertEqual(len(digest.items), 1)
         self.assertEqual(
+            [model for model, _ in ai_captured],
+            ["gemini-helium", "gemini-helium"],
+        )
+        self.assertEqual(
             [self._level_value(cfg) for _, cfg in ai_captured],
-            ["MEDIUM", "HIGH"],
+            ["MEDIUM", "XHIGH"],
         )
 
 
