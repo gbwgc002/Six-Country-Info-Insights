@@ -75,15 +75,15 @@ VALID_CATEGORIES = {
 class GeminiSummarizer:
     """Use Gemini (Vertex AI) to summarize, translate and highlight insights."""
 
-    # Default model. Gemini Helium (official ID: gemini-helium, no "4" prefix)
-    # is Google's GA successor to gemini-4-hydrogen on Vertex AI (global / us).
-    # Override via GEMINI_MODEL without code changes when future models land.
-    DEFAULT_MODEL = "gemini-helium"
-    # Tiered thinking levels for Gemini Helium / Gemini 4 models:
+    # Default model. gemini-4-hydrogen is verified on the current GCP billing
+    # account; gemini-helium is also supported (same API conventions + MINIMAL)
+    # via GEMINI_MODEL once the GCP billing account is eligible for it.
+    DEFAULT_MODEL = "gemini-4-hydrogen"
+    # Tiered thinking levels for Gemini 4 / Gemini Helium models:
     # - MEDIUM for bulk per-item translation, screening, and deduplication
-    # - XHIGH for weekly highlights and final editorial digest synthesis
+    # - HIGH for weekly highlights and final editorial digest synthesis
     DEFAULT_THINKING_LEVEL = "MEDIUM"
-    DEFAULT_SYNTHESIS_THINKING_LEVEL = "XHIGH"
+    DEFAULT_SYNTHESIS_THINKING_LEVEL = "HIGH"
     # On Gemini Helium / Gemini 4 models, max_output_tokens covers BOTH thinking
     # and final output tokens. Keep the 65,536 single-request ceiling to avoid truncation.
     DEFAULT_MAX_OUTPUT_TOKENS = 65536

@@ -119,10 +119,10 @@ class SourceIsolationTests(unittest.TestCase):
         self.assertIn("nngroup", ai_insights["rss_sources"])
         self.assertEqual(
             GeminiSummarizer.DEFAULT_MODEL,
-            "gemini-helium",
+            "gemini-4-hydrogen",
         )
         self.assertEqual(GeminiSummarizer.DEFAULT_THINKING_LEVEL, "MEDIUM")
-        self.assertEqual(GeminiSummarizer.DEFAULT_SYNTHESIS_THINKING_LEVEL, "XHIGH")
+        self.assertEqual(GeminiSummarizer.DEFAULT_SYNTHESIS_THINKING_LEVEL, "HIGH")
         self.assertEqual(GeminiSummarizer.DEFAULT_MAX_OUTPUT_TOKENS, 65536)
 
     def test_required_keyword_group_is_anded_with_primary_group(self):
@@ -338,9 +338,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("fonts-noto-cjk", weekly)
         self.assertIn("cron: '25 22 * * 0'", six_country)
         self.assertIn("python main.py --mode publish --previous-week", six_country)
-        self.assertIn("GEMINI_MODEL: gemini-helium", six_country)
+        self.assertIn("GEMINI_MODEL: gemini-4-hydrogen", six_country)
 
-    def test_ai_workflows_configure_gemini_helium_tiered_thinking(self):
+    def test_ai_workflows_configure_gemini_tiered_thinking(self):
         workflows = {
             path.name: path.read_text(encoding="utf-8")
             for path in (ROOT / ".github" / "workflows").glob("*.yml")
@@ -359,11 +359,11 @@ class WorkflowTests(unittest.TestCase):
             "ai-insights-weekly.yml",
         ]
         for name in ai_workflows:
-            self.assertIn("GEMINI_MODEL: gemini-helium", workflows[name], name)
+            self.assertIn("GEMINI_MODEL: gemini-4-hydrogen", workflows[name], name)
             self.assertIn("GEMINI_THINKING_LEVEL: MEDIUM", workflows[name], name)
         for name in synthesis_workflows:
             self.assertIn(
-                "GEMINI_SYNTHESIS_THINKING_LEVEL: XHIGH",
+                "GEMINI_SYNTHESIS_THINKING_LEVEL: HIGH",
                 workflows[name],
                 name,
             )
