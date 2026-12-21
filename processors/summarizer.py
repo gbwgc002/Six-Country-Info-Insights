@@ -75,37 +75,53 @@ VALID_CATEGORIES = {
 class GeminiSummarizer:
     """Use Gemini (Vertex AI) to summarize, translate and highlight insights."""
 
-    # Default model. NOTE: gemini-3.6-flash shuts down on 2027-01-28, and
-    # gemini-4-hydrogen is Google's official replacement on Vertex AI.
+    # Default model. Gemini Helium (official ID: gemini-helium, no "4" prefix)
+    # is Google's GA successor to gemini-4-hydrogen on Vertex AI (global / us).
     # Override via GEMINI_MODEL without code changes when future models land.
-    DEFAULT_MODEL = "gemini-4-hydrogen"
-    # Tiered thinking levels for Gemini 4 Hydrogen:
+    DEFAULT_MODEL = "gemini-helium"
+    # Tiered thinking levels for Gemini Helium / Gemini 4 models:
     # - MEDIUM for bulk per-item translation, screening, and deduplication
-    # - HIGH for weekly highlights and final editorial digest synthesis
+    # - XHIGH for weekly highlights and final editorial digest synthesis
     DEFAULT_THINKING_LEVEL = "MEDIUM"
-    DEFAULT_SYNTHESIS_THINKING_LEVEL = "HIGH"
-    # On Gemini 4 Hydrogen, max_output_tokens covers BOTH thinking and final
-    # output tokens. Keep the 65,536 single-request ceiling to avoid truncation.
+    DEFAULT_SYNTHESIS_THINKING_LEVEL = "XHIGH"
+    # On Gemini Helium / Gemini 4 models, max_output_tokens covers BOTH thinking
+    # and final output tokens. Keep the 65,536 single-request ceiling to avoid truncation.
     DEFAULT_MAX_OUTPUT_TOKENS = 65536
     VALID_THINKING_LEVELS = frozenset({"LOW", "MEDIUM", "HIGH", "XHIGH"})
+    HELIUM_THINKING_LEVELS = frozenset({"MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH"})
+    _THINKING_LEVEL_MODEL_PREFIXES = ("gemini-4", "gemini-helium")
+
+    @classmethod
+    def _uses_thinking_level_api(cls, model_name: str) -> bool:
+        normalized = (model_name or "").strip().lower()
+        return normalized.startswith(cls._THINKING_LEVEL_MODEL_PREFIXES)
 
     @staticmethod
-    def _is_gemini_4_model(model_name: str) -> bool:
-        return (model_name or "").strip().lower().startswith("gemini-4")
+    def _supports_minimal_thinking(model_name: str) -> bool:
+        return (model_name or "").strip().lower().startswith("gemini-helium")
 
     @classmethod
     def _normalize_thinking_level(
         cls,
         value: Optional[str],
         fallback: str,
+        *,
+        model_name: Optional[str] = None,
     ) -> str:
         raw = (value or "").strip().upper()
         if not raw:
             return fallback
-        if raw not in cls.VALID_THINKING_LEVELS:
-            allowed = ", ".join(sorted(cls.VALID_THINKING_LEVELS))
+        effective_model = model_name if model_name is not None else cls.DEFAULT_MODEL
+        valid_levels = (
+            cls.HELIUM_THINKING_LEVELS
+            if cls._supports_minimal_thinking(effective_model)
+            else cls.VALID_THINKING_LEVELS
+        )
+        if raw not in valid_levels:
+            allowed = ", ".join(sorted(valid_levels))
             raise ValueError(
-                f"Invalid Gemini thinking level {value!r}; expected one of: {allowed}"
+                f"Invalid Gemini thinking level {value!r} for model "
+                f"{effective_model!r}; expected one of: {allowed}"
             )
         return raw
 
@@ -134,14 +150,18 @@ class GeminiSummarizer:
     ) -> types.GenerateContentConfig:
         model_name = getattr(self, "model_name", self.DEFAULT_MODEL)
         default_level = getattr(self, "thinking_level", self.DEFAULT_THINKING_LEVEL)
-        if self._is_gemini_4_model(model_name):
-            level = self._normalize_thinking_level(thinking_level, default_level)
+        if self._uses_thinking_level_api(model_name):
+            level = self._normalize_thinking_level(
+                thinking_level,
+                default_level,
+                model_name=model_name,
+            )
             output_limit = max(
                 int(max_output_tokens or 0),
                 self.DEFAULT_MAX_OUTPUT_TOKENS,
             )
-            # Gemini 4 Hydrogen ignores in-range temperature and rejects out-of-range
-            # values with HTTP 400; omit it per the official migration guide.
+            # Gemini Helium / Gemini 4 ignore in-range temperature and reject
+            # out-of-range values with HTTP 400; omit it per the official guide.
             config = types.GenerateContentConfig(
                 max_output_tokens=output_limit,
                 thinking_config=types.ThinkingConfig(thinking_level=level),
@@ -169,14 +189,16 @@ class GeminiSummarizer:
         # Resolve model: explicit arg > GEMINI_MODEL env var > default
         model = model or os.environ.get("GEMINI_MODEL") or self.DEFAULT_MODEL
 
-        # Resolve tiered thinking levels for Gemini 4 models
+        # Resolve tiered thinking levels for Gemini Helium / Gemini 4 models
         self.thinking_level = self._normalize_thinking_level(
             thinking_level or os.environ.get("GEMINI_THINKING_LEVEL"),
             self.DEFAULT_THINKING_LEVEL,
+            model_name=model,
         )
         self.synthesis_thinking_level = self._normalize_thinking_level(
             synthesis_thinking_level or os.environ.get("GEMINI_SYNTHESIS_THINKING_LEVEL"),
             self.DEFAULT_SYNTHESIS_THINKING_LEVEL,
+            model_name=model,
         )
 
         # Resolve location: env var override > default ("global")
@@ -225,7 +247,7 @@ class GeminiSummarizer:
         self._model_error_logged = False
         thinking_info = (
             f", thinking={self.thinking_level}/{self.synthesis_thinking_level}"
-            if self._is_gemini_4_model(self.model_name)
+            if self._uses_thinking_level_api(self.model_name)
             else ""
         )
         print(
@@ -271,7 +293,7 @@ class GeminiSummarizer:
                     print(
                         f"   ❌ Gemini model '{self.model_name}' appears unavailable "
                         f"(retired/404). Set the GEMINI_MODEL env var to a current "
-                        f"model (e.g. gemini-4-hydrogen). Error: {msg[:200]}"
+                        f"model (e.g. gemini-helium). Error: {msg[:200]}"
                     )
                 raise
 
